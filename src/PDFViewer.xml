@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<widget id="tomasmendes.pdfviewer.PDFViewer" pluginWidget="true" needsEntityContext="true" offlineCapable="false"
+        supportedPlatform="Web"
+        xmlns="http://www.mendix.com/widget/1.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.mendix.com/widget/1.0/ ../node_modules/mendix/custom_widget.xsd">
+    <name>PDF Viewer</name>
+    <description>Renders a PDF and draws configurable highlight boxes over it, with a navigator for jumping between them.</description>
+    <icon/>
+    <properties>
+        <propertyGroup caption="Document source">
+            <property key="sourceType" type="enumeration" defaultValue="fileDocument">
+                <caption>Source type</caption>
+                <description>Where the PDF comes from. Only the matching properties below are used.</description>
+                <enumerationValues>
+                    <enumerationValue key="fileDocument">File document (recommended)</enumerationValue>
+                    <enumerationValue key="base64">Base64 string</enumerationValue>
+                    <enumerationValue key="url">URL</enumerationValue>
+                </enumerationValues>
+            </property>
+            <property key="fileSource" type="datasource" isList="true" required="false">
+                <caption>File source</caption>
+                <description>Data source returning exactly one System.FileDocument object.</description>
+            </property>
+            <property key="changedDateAttribute" type="attribute" dataSource="fileSource" required="false">
+                <caption>Changed date</caption>
+                <description>Optional DateTime used for cache-busting the file download URL.</description>
+                <attributeTypes>
+                    <attributeType name="DateTime"/>
+                </attributeTypes>
+            </property>
+            <property key="base64Attribute" type="attribute" required="false">
+                <caption>Base64 attribute</caption>
+                <description>String attribute holding the PDF as base64. A data: prefix is tolerated.</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="urlAttribute" type="attribute" required="false">
+                <caption>URL attribute</caption>
+                <description>String attribute holding a URL to the PDF, passed through as-is.</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Highlight boxes">
+            <property key="boxes" type="datasource" isList="true" required="false">
+                <caption>Boxes</caption>
+                <description>Data source returning the highlight boxes to draw over the document.</description>
+            </property>
+            <property key="boxIdAttribute" type="attribute" dataSource="boxes" required="false">
+                <caption>Primary id</caption>
+                <description>Primary id. Identifies a logical group; NOT unique — several boxes may share one.</description>
+                <attributeTypes>
+                    <attributeType name="Integer"/>
+                    <attributeType name="Long"/>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="boxSecondaryIdAttribute" type="attribute" dataSource="boxes" required="false">
+                <caption>Secondary id</caption>
+                <description>Secondary id. Together with the primary id, uniquely identifies a single box.</description>
+                <attributeTypes>
+                    <attributeType name="Integer"/>
+                    <attributeType name="Long"/>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="boxPageAttribute" type="attribute" dataSource="boxes" required="false">
+                <caption>Page</caption>
+                <description>1-based page number the box sits on.</description>
+                <attributeTypes>
+                    <attributeType name="Integer"/>
+                    <attributeType name="Long"/>
+                </attributeTypes>
+            </property>
+            <property key="boxX0Attribute" type="attribute" dataSource="boxes" required="false">
+                <caption>X (left)</caption>
+                <description>Left edge, in the configured coordinate scale.</description>
+                <attributeTypes>
+                    <attributeType name="Decimal"/>
+                </attributeTypes>
+            </property>
+            <property key="boxY0Attribute" type="attribute" dataSource="boxes" required="false">
+                <caption>Y (top edge)</caption>
+                <description>Top edge, in the configured coordinate scale and origin.</description>
+                <attributeTypes>
+                    <attributeType name="Decimal"/>
+                </attributeTypes>
+            </property>
+            <property key="boxWidthAttribute" type="attribute" dataSource="boxes" required="false">
+                <caption>Width</caption>
+                <description>Box width, in the configured coordinate scale.</description>
+                <attributeTypes>
+                    <attributeType name="Decimal"/>
+                </attributeTypes>
+            </property>
+            <property key="boxHeightAttribute" type="attribute" dataSource="boxes" required="false">
+                <caption>Height</caption>
+                <description>Box height, in the configured coordinate scale.</description>
+                <attributeTypes>
+                    <attributeType name="Decimal"/>
+                </attributeTypes>
+            </property>
+            <property key="boxLabelAttribute" type="attribute" dataSource="boxes" required="false">
+                <caption>Label (optional)</caption>
+                <description>Optional text used as the box tooltip and in the navigator list.</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="boxColorAttribute" type="attribute" dataSource="boxes" required="false">
+                <caption>Color (optional)</caption>
+                <description>Optional per-box CSS colour override.</description>
+                <attributeTypes>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="External control">
+            <property key="currentIdAttribute" type="attribute" required="false">
+                <caption>Current id</caption>
+                <description>Editable attribute holding the primary id to navigate to. Match the Primary id type.</description>
+                <attributeTypes>
+                    <attributeType name="Integer"/>
+                    <attributeType name="Long"/>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="currentSecondaryIdAttribute" type="attribute" required="false">
+                <caption>Current secondary id</caption>
+                <description>Editable attribute holding the secondary id of the box to focus. Match the Secondary id type.</description>
+                <attributeTypes>
+                    <attributeType name="Integer"/>
+                    <attributeType name="Long"/>
+                    <attributeType name="String"/>
+                </attributeTypes>
+            </property>
+            <property key="shouldNavigateAttribute" type="attribute" required="false">
+                <caption>Should navigate</caption>
+                <description>Editable Boolean. Set it to true to trigger a navigation; the widget resets it to false when done.</description>
+                <attributeTypes>
+                    <attributeType name="Boolean"/>
+                </attributeTypes>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Events">
+            <property key="onBoxClick" type="action" dataSource="boxes" required="false">
+                <caption>On box click</caption>
+                <description>Runs (in the clicked box's context) when a box is clicked. Enabling this makes boxes interactive.</description>
+            </property>
+            <property key="onBoxNavigated" type="action" required="false">
+                <caption>On box navigated</caption>
+                <description>Runs after the navigator moves to a highlight group (via arrows, id input, list, or external control).</description>
+            </property>
+            <property key="onNavigationFailed" type="action" required="false">
+                <caption>On navigation failed</caption>
+                <description>Runs when a navigation request cannot be resolved (unknown primary id, or secondary id matching no member).</description>
+            </property>
+            <property key="onDocumentLoaded" type="action" required="false">
+                <caption>On document loaded</caption>
+                <description>Runs when the PDF has finished loading.</description>
+            </property>
+            <property key="onDocumentLoadError" type="action" required="false">
+                <caption>On document load error</caption>
+                <description>Runs when the PDF fails to load.</description>
+            </property>
+        </propertyGroup>
+        <propertyGroup caption="Advanced">
+            <propertyGroup caption="Toolbar &amp; display">
+                <property key="showToolbar" type="boolean" defaultValue="true">
+                    <caption>Show toolbar</caption>
+                    <description>Master toggle for the whole toolbar (viewer controls and box navigator).</description>
+                </property>
+                <property key="showPageControls" type="boolean" defaultValue="true">
+                    <caption>Show page controls</caption>
+                    <description>Page number field, previous/next page, and total page count.</description>
+                </property>
+                <property key="showZoomControls" type="boolean" defaultValue="true">
+                    <caption>Show zoom controls</caption>
+                    <description>Zoom in/out buttons and the current zoom percentage.</description>
+                </property>
+                <property key="showRotateControl" type="boolean" defaultValue="true">
+                    <caption>Show rotate control</caption>
+                    <description>Rotate the document 90° clockwise. Highlight boxes rotate with the page.</description>
+                </property>
+                <property key="showDownload" type="boolean" defaultValue="true">
+                    <caption>Show download</caption>
+                    <description>Download the source document.</description>
+                </property>
+                <property key="showTextLayer" type="boolean" defaultValue="true">
+                    <caption>Show text layer</caption>
+                    <description>Render the selectable/searchable text layer over each page. Turn off for a lighter, image-only render.</description>
+                </property>
+                <property key="scrollMode" type="enumeration" defaultValue="continuous">
+                    <caption>Scroll mode</caption>
+                    <description>continuous scrolls all pages in one column; paged shows one page at a time.</description>
+                    <enumerationValues>
+                        <enumerationValue key="continuous">Continuous</enumerationValue>
+                        <enumerationValue key="paged">Paged</enumerationValue>
+                    </enumerationValues>
+                </property>
+                <property key="defaultZoom" type="decimal" required="true" defaultValue="1">
+                    <caption>Default zoom</caption>
+                    <description>Initial zoom multiplier applied on top of fit-to-width. 1 = fit the viewer width.</description>
+                </property>
+                <property key="minZoom" type="decimal" required="true" defaultValue="0.25">
+                    <caption>Minimum zoom</caption>
+                    <description>Lower bound for the zoom multiplier.</description>
+                </property>
+                <property key="maxZoom" type="decimal" required="true" defaultValue="4">
+                    <caption>Maximum zoom</caption>
+                    <description>Upper bound for the zoom multiplier.</description>
+                </property>
+            </propertyGroup>
+            <propertyGroup caption="Coordinates">
+                <property key="coordinateOrigin" type="enumeration" defaultValue="topLeft">
+                    <caption>Coordinate origin</caption>
+                    <description>Where the Y axis starts. topLeft (default) or bottomLeft (PDF-native).</description>
+                    <enumerationValues>
+                        <enumerationValue key="topLeft">Top-left</enumerationValue>
+                        <enumerationValue key="bottomLeft">Bottom-left</enumerationValue>
+                    </enumerationValues>
+                </property>
+                <property key="coordinateScale" type="enumeration" defaultValue="percent0to100">
+                    <caption>Coordinate scale</caption>
+                    <description>Units of the box values. 0–100 percent (default) or 0–1 fraction.</description>
+                    <enumerationValues>
+                        <enumerationValue key="percent0to100">Percent (0–100)</enumerationValue>
+                        <enumerationValue key="fraction0to1">Fraction (0–1)</enumerationValue>
+                    </enumerationValues>
+                </property>
+            </propertyGroup>
+            <propertyGroup caption="Highlight styling">
+                <property key="highlightColor" type="string" required="false" defaultValue="#ffd54a">
+                    <caption>Highlight color</caption>
+                    <description>Default CSS colour for idle boxes (overridden per box by the Color attribute).</description>
+                </property>
+                <property key="highlightOpacity" type="decimal" required="true" defaultValue="0.35">
+                    <caption>Highlight opacity</caption>
+                    <description>Fill opacity for idle boxes, 0–1.</description>
+                </property>
+                <property key="activeHighlightColor" type="string" required="false" defaultValue="#ff9800">
+                    <caption>Active highlight color</caption>
+                    <description>CSS colour for every box in the navigated group (the active set).</description>
+                </property>
+                <property key="focusHighlightColor" type="string" required="false" defaultValue="#e53935">
+                    <caption>Focus highlight color</caption>
+                    <description>CSS colour for the single focus target's outline (distinguishes it within the active set).</description>
+                </property>
+            </propertyGroup>
+            <propertyGroup caption="Navigation">
+                <property key="showBoxNavigator" type="boolean" defaultValue="true">
+                    <caption>Show box navigator</caption>
+                    <description>The whole highlight navigator block (counter, arrows, id input, list).</description>
+                </property>
+                <property key="showBoxCounter" type="boolean" defaultValue="true">
+                    <caption>Show box counter</caption>
+                    <description>The "Highlight 3 of 5" counter within the navigator.</description>
+                </property>
+                <property key="showBoxList" type="boolean" defaultValue="true">
+                    <caption>Show box list</caption>
+                    <description>The expandable list of highlight groups within the navigator.</description>
+                </property>
+                <property key="navigatorWrapAround" type="boolean" defaultValue="false">
+                    <caption>Wrap around at ends</caption>
+                    <description>When on, next/previous wrap past the last/first group instead of stopping.</description>
+                </property>
+                <property key="focusFirstWhenSecondaryUnmatched" type="boolean" defaultValue="true">
+                    <caption>Focus first when secondary unmatched</caption>
+                    <description>On external control, when the secondary id matches no member: true focuses the first group member; false flashes the set without scrolling or focusing.</description>
+                </property>
+                <property key="syncCurrentIdOnInternalNavigation" type="boolean" defaultValue="true">
+                    <caption>Write ids back on internal navigation</caption>
+                    <description>When the user navigates via the widget UI, write the current primary and secondary ids back to the External control attributes.</description>
+                </property>
+                <property key="animationDurationMs" type="integer" required="true" defaultValue="1200">
+                    <caption>Flash animation (ms)</caption>
+                    <description>Total duration of the active-set flash. Respects prefers-reduced-motion.</description>
+                </property>
+                <property key="activeHighlightTimeoutMs" type="integer" required="true" defaultValue="0">
+                    <caption>Active highlight timeout (ms)</caption>
+                    <description>How long the active set keeps its styling. 0 = keep until the next navigation replaces it.</description>
+                </property>
+            </propertyGroup>
+        </propertyGroup>
+    </properties>
+</widget>

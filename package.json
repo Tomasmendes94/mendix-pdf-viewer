@@ -1,0 +1,43 @@
+{
+    "name": "pdfviewer",
+    "widgetName": "PDFViewer",
+    "version": "1.0.0",
+    "description": "PDF viewer widget with configurable highlight boxes and a box navigator.",
+    "copyright": "© Mendix Technology BV 2022. All rights reserved.",
+    "author": "Tomas Mendes",
+    "engines": {
+        "node": ">=16"
+    },
+    "license": "Apache-2.0",
+    "config": {
+        "projectPath": "../your-mendix-project\\widgets",
+        "mendixHost": "http://localhost:8080",
+        "developmentPort": 3000
+    },
+    "packagePath": "tomasmendes",
+    "scripts": {
+        "start": "pluggable-widgets-tools start:server",
+        "dev": "pluggable-widgets-tools start:web",
+        "build": "pluggable-widgets-tools build:web",
+        "lint": "pluggable-widgets-tools lint",
+        "lint:fix": "pluggable-widgets-tools lint:fix",
+        "prerelease": "npm run lint",
+        "release": "pluggable-widgets-tools release:web"
+    },
+    "devDependencies": {
+        "@mendix/pluggable-widgets-tools": "^10.5.0",
+        "@types/big.js": "^6.0.2"
+    },
+    "dependencies": {
+        "classnames": "^2.2.6",
+        "react-pdf": "^10.4.1"
+    },
+    "resolutions": {
+        "react": "18.2.0",
+        "react-native": "0.70.7"
+    },
+    "overrides": {
+        "react": "18.2.0",
+        "react-native": "0.70.7"
+    }
+}

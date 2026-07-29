@@ -1,0 +1,289 @@
+.pdfviewer-widget {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 200px;
+    overflow: hidden;
+
+    .pdfviewer-scroll {
+        flex: 1 1 auto;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        background: #525659;
+    }
+
+    .pdfviewer-page {
+        // Positioned container so absolutely-positioned box overlays anchor to
+        // the rendered page. `fit-content` keeps the container the exact size of
+        // the page canvas, so percentage overlays line up with the page and not
+        // with the wider scroll column.
+        position: relative;
+        width: fit-content;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        background: #fff;
+
+        canvas {
+            display: block;
+        }
+    }
+
+    .pdfviewer-overlay {
+        // Covers the rendered page exactly; individual boxes carry their own
+        // pointer-events so only they are clickable when interactive.
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        // Sit above pdf.js's text layer (z-index: 2) so highlights are visible;
+        // pointer-events: none on the overlay still lets text selection through
+        // everywhere except interactive boxes.
+        z-index: 3;
+    }
+
+    .pdfviewer-box {
+        position: absolute;
+        box-sizing: border-box;
+        border: 1px solid transparent;
+        border-radius: 2px;
+
+        &[role="button"] {
+            cursor: pointer;
+
+            &:focus-visible {
+                outline: 2px solid #1a73e8;
+                outline-offset: 1px;
+            }
+        }
+
+        // Active set: every box sharing the navigated primary id. Colours come
+        // from CSS custom properties set on the overlay (see BoxOverlay.tsx).
+        &.is-active {
+            background-color: var(--pdfv-active-color, #ff9800);
+            border-color: var(--pdfv-active-color, #ff9800);
+            opacity: 0.5;
+            // ~2 pulses over the configured duration, then settle to the static
+            // active styling above.
+            animation: pdfviewer-pulse var(--pdfv-anim-duration, 1200ms) ease-out 2;
+        }
+
+        // Focus target: one member of the active set, distinguished by a stronger
+        // outline rather than a different fill, so the group still reads as one.
+        &.is-focus {
+            outline: 3px solid var(--pdfv-focus-color, #e53935);
+            outline-offset: 1px;
+            z-index: 1;
+        }
+    }
+
+    .pdfviewer-toolbar {
+        flex: 0 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 10px;
+        background: #f4f5f7;
+        border-bottom: 1px solid #d5d8de;
+        font-size: 13px;
+    }
+
+    // Viewer controls (page / zoom / rotate / download) and the box navigator sit
+    // side by side inside the toolbar, each an inline group of controls.
+    .pdfviewer-controls,
+    .pdfviewer-navigator {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .pdfviewer-control-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .pdfviewer-page-form {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin: 0;
+    }
+
+    .pdfviewer-page-input {
+        width: 44px;
+        height: 28px;
+        padding: 0 6px;
+        border: 1px solid #c3c7cf;
+        border-radius: 4px;
+        font-size: 13px;
+        text-align: center;
+    }
+
+    .pdfviewer-page-total,
+    .pdfviewer-zoom-value {
+        color: #2b2f38;
+        white-space: nowrap;
+    }
+
+    .pdfviewer-zoom-value {
+        min-width: 44px;
+        text-align: center;
+    }
+
+    .pdfviewer-nav-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 28px;
+        height: 28px;
+        padding: 0 8px;
+        border: 1px solid #c3c7cf;
+        border-radius: 4px;
+        background: #fff;
+        color: #2b2f38;
+        font-size: 16px;
+        line-height: 1;
+        cursor: pointer;
+
+        &:hover:not(:disabled) {
+            background: #eef0f3;
+        }
+
+        &:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+
+        &:focus-visible {
+            outline: 2px solid #1a73e8;
+            outline-offset: 1px;
+        }
+    }
+
+    .pdfviewer-nav-counter {
+        padding: 0 4px;
+        color: #2b2f38;
+        white-space: nowrap;
+    }
+
+    .pdfviewer-nav-subcounter {
+        color: #6c7180;
+    }
+
+    .pdfviewer-nav-form {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+    }
+
+    .pdfviewer-nav-input {
+        width: 96px;
+        height: 28px;
+        padding: 0 8px;
+        border: 1px solid #c3c7cf;
+        border-radius: 4px;
+        font-size: 13px;
+
+        &[aria-invalid="true"] {
+            border-color: #c0392b;
+            outline: none;
+            box-shadow: 0 0 0 1px #c0392b;
+        }
+    }
+
+    .pdfviewer-nav-error {
+        color: #c0392b;
+        font-size: 12px;
+    }
+
+    .pdfviewer-nav-list {
+        flex-basis: 100%;
+        list-style: none;
+        margin: 4px 0 0;
+        padding: 0;
+        max-height: 200px;
+        overflow: auto;
+        border: 1px solid #d5d8de;
+        border-radius: 4px;
+        background: #fff;
+    }
+
+    .pdfviewer-nav-list-item {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        width: 100%;
+        padding: 6px 10px;
+        border: none;
+        background: none;
+        text-align: left;
+        font-size: 13px;
+        cursor: pointer;
+
+        &:hover {
+            background: #eef0f3;
+        }
+
+        &[aria-current="true"] {
+            background: #e3f0ff;
+            font-weight: 600;
+        }
+
+        &:focus-visible {
+            outline: 2px solid #1a73e8;
+            outline-offset: -2px;
+        }
+    }
+
+    .pdfviewer-nav-list-num {
+        color: #6c7180;
+        min-width: 20px;
+    }
+
+    .pdfviewer-nav-list-label {
+        flex: 1 1 auto;
+    }
+
+    .pdfviewer-nav-list-pages {
+        color: #6c7180;
+        white-space: nowrap;
+    }
+
+    .pdfviewer-status {
+        padding: 16px;
+        color: #6c7180;
+        font-size: 14px;
+    }
+
+    .pdfviewer-status-error {
+        color: #c0392b;
+    }
+}
+
+@keyframes pdfviewer-pulse {
+    0% {
+        opacity: 0.5;
+        box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
+    }
+    50% {
+        opacity: 0.85;
+        box-shadow: 0 0 0 4px var(--pdfv-active-color, #ff9800);
+    }
+    100% {
+        opacity: 0.5;
+        box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
+    }
+}
+
+// Honour reduced-motion: no flash, just the static active styling.
+@media (prefers-reduced-motion: reduce) {
+    .pdfviewer-widget .pdfviewer-box.is-active {
+        animation: none;
+    }
+}
