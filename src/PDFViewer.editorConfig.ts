@@ -55,8 +55,7 @@ export function getProperties(values: PDFViewerPreviewProps, defaultProperties: 
             "showRotateControl",
             "showDownload",
             "showBoxNavigator",
-            "showBoxCounter",
-            "showBoxList"
+            "showBoxCounter"
         ] as const) {
             hidePropertyIn(defaultProperties, values, key);
         }
@@ -69,10 +68,9 @@ export function getProperties(values: PDFViewerPreviewProps, defaultProperties: 
         hidePropertyIn(defaultProperties, values, "maxZoom");
     }
 
-    // The counter and list live inside the navigator; hide them when it is off.
+    // The counter lives inside the navigator; hide it when the navigator is off.
     if (values.showToolbar && !values.showBoxNavigator) {
         hidePropertyIn(defaultProperties, values, "showBoxCounter");
-        hidePropertyIn(defaultProperties, values, "showBoxList");
     }
 
     // NOTE: spec §8 also asks that showSearch be forced off when showTextLayer is

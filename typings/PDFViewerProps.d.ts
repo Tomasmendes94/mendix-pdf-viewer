@@ -61,7 +61,6 @@ export interface PDFViewerContainerProps {
     focusHighlightColor: string;
     showBoxNavigator: boolean;
     showBoxCounter: boolean;
-    showBoxList: boolean;
     navigatorWrapAround: boolean;
     focusFirstWhenSecondaryUnmatched: boolean;
     syncCurrentIdOnInternalNavigation: boolean;
@@ -121,7 +120,6 @@ export interface PDFViewerPreviewProps {
     focusHighlightColor: string;
     showBoxNavigator: boolean;
     showBoxCounter: boolean;
-    showBoxList: boolean;
     navigatorWrapAround: boolean;
     focusFirstWhenSecondaryUnmatched: boolean;
     syncCurrentIdOnInternalNavigation: boolean;

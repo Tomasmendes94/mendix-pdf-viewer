@@ -144,8 +144,8 @@ the reason the model has two ids:
 
 How the focus target is chosen depends on where the navigation came from:
 
-- **Internally** (arrows, id input, group list) there is no secondary id to work with, so the focus
-  target is the **first member of the group in document order** (page, then top, then left).
+- **Internally** (the navigator's previous/next arrows) there is no secondary id to work with, so the
+  focus target is the **first member of the group in document order** (page, then top, then left).
 - **Externally** (the handshake below) the focus target is the member whose **secondary id matches**.
 
 The focus target is a member of the active set *and* visually distinct — a stronger outline, not a
@@ -224,20 +224,25 @@ on by default too.
 - **Coordinates:** Coordinate origin, Coordinate scale (see above).
 - **Highlight styling:** Highlight color + opacity (idle), Active highlight color (the flash set),
   Focus highlight color (the focus target's outline).
-- **Navigation:** Show box navigator / counter / list, Wrap around at ends (default off — arrows
-  disable at the ends instead), Focus first when secondary unmatched, Write ids back on internal
-  navigation, Flash animation (ms), Active highlight timeout (ms; `0` = keep until replaced).
+- **Navigation:** Show box navigator, Show box counter (the "Highlight X of N" counter plus region
+  info), Wrap around at ends (default off — arrows disable at the ends instead), Focus first when
+  secondary unmatched, Write ids back on internal navigation, Flash animation (ms), Active highlight
+  timeout (ms; `0` = keep until replaced).
 
-`editorConfig.ts` hides sub-toggles when their parent is off (e.g. the navigator's counter/list when
-the navigator is off, the zoom bounds when zoom controls are off).
+The navigator is previous/next arrows plus the counter — there is no type-an-id field or expandable
+highlight list (removed at customer request; jump-to-a-specific-highlight is done via
+[external control](#controlling-navigation-from-outside-the-widget)).
+
+`editorConfig.ts` hides sub-toggles when their parent is off (e.g. the navigator's counter when the
+navigator is off, the zoom bounds when zoom controls are off).
 
 ### Keyboard & accessibility
 
 - Every toolbar control is a real `<button>` or `<input>`, reachable by Tab, with a visible focus ring
   and a meaningful `aria-label`.
 - The toolbar is a `role="toolbar"`; the navigator within it is a `role="group"`.
-- With the navigator focused, `ArrowLeft` / `ArrowRight` move between groups and `Enter` in the id
-  field jumps — keys are not hijacked globally (arrows are ignored while the caret is in the input).
+- With the navigator focused, `ArrowLeft` / `ArrowRight` move between highlight groups — keys are not
+  hijacked globally.
 - On navigation the focus target receives real DOM focus (`tabIndex=-1` + `.focus({preventScroll})`),
   so screen readers and keyboard users follow along. `aria-current="location"` is set on the **focus
   target only**; other active-set members get an `aria-label` stating their position

@@ -151,7 +151,7 @@
             </property>
             <property key="onBoxNavigated" type="action" required="false">
                 <caption>On box navigated</caption>
-                <description>Runs after the navigator moves to a highlight group (via arrows, id input, list, or external control).</description>
+                <description>Runs after the navigator moves to a highlight group (via the navigator arrows or external control).</description>
             </property>
             <property key="onNavigationFailed" type="action" required="false">
                 <caption>On navigation failed</caption>
@@ -252,15 +252,11 @@
             <propertyGroup caption="Navigation">
                 <property key="showBoxNavigator" type="boolean" defaultValue="true">
                     <caption>Show box navigator</caption>
-                    <description>The whole highlight navigator block (counter, arrows, id input, list).</description>
+                    <description>The whole highlight navigator block (previous/next arrows and the counter).</description>
                 </property>
                 <property key="showBoxCounter" type="boolean" defaultValue="true">
                     <caption>Show box counter</caption>
-                    <description>The "Highlight 3 of 5" counter within the navigator.</description>
-                </property>
-                <property key="showBoxList" type="boolean" defaultValue="true">
-                    <caption>Show box list</caption>
-                    <description>The expandable list of highlight groups within the navigator.</description>
+                    <description>The "Highlight 3 of 5" counter (and region info) within the navigator.</description>
                 </property>
                 <property key="navigatorWrapAround" type="boolean" defaultValue="false">
                     <caption>Wrap around at ends</caption>
