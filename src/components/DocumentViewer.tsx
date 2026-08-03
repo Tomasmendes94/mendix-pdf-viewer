@@ -85,6 +85,11 @@ export function DocumentViewer({
     // The page our own scroll-to effect last applied. Lets us distinguish a
     // scroll we caused from a page change the observer reported, avoiding a loop.
     const appliedPageRef = useRef<number | undefined>(undefined);
+    // The last navigation token we successfully focused. Lets the focus effect
+    // fire once per navigation and ignore incidental currentPage changes (e.g.
+    // the user working the page switcher), so it doesn't drag the view back to
+    // the stale focus box. See the focus effect below.
+    const focusedTokenRef = useRef<number | undefined>(undefined);
 
     // Track the container width so pages render at a sensible size and reflow
     // responsively. Percentage-based overlays need no recalculation.
@@ -167,6 +172,13 @@ export function DocumentViewer({
         if (!focusKey) {
             return;
         }
+        // Fire once per navigation. If we've already focused this token, an
+        // incidental currentPage change (the user working the page switcher)
+        // must NOT re-scroll to the stale focus box — that would cancel the page
+        // change. A real navigation bumps the token, so it still gets through.
+        if (focusToken === focusedTokenRef.current) {
+            return;
+        }
         const container = containerRef.current;
         if (!container) {
             return;
@@ -179,13 +191,17 @@ export function DocumentViewer({
             }
         });
         if (!target) {
-            return; // its page isn't mounted yet (paged mode); a later run finds it
+            // Its page isn't mounted yet (paged mode); leave focusedTokenRef unset
+            // so a later currentPage/numPages change for this token retries.
+            return;
         }
         const reduce = prefersReducedMotion();
         scrollWithinContainer(container, target, !reduce);
         // Focus after the scroll is under way; preventScroll so focus doesn't
         // fight the smooth scroll we just started.
         target.focus({ preventScroll: true });
+        // This navigation is satisfied; ignore further incidental currentPage changes.
+        focusedTokenRef.current = focusToken;
     }, [focusKey, focusToken, numPages, currentPage, scrollMode]);
 
     const handleLoadSuccess = useCallback(

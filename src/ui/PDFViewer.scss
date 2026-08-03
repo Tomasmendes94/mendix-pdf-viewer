@@ -69,14 +69,6 @@
             // active styling above.
             animation: pdfviewer-pulse var(--pdfv-anim-duration, 1200ms) ease-out 2;
         }
-
-        // Focus target: one member of the active set, distinguished by a stronger
-        // outline rather than a different fill, so the group still reads as one.
-        &.is-focus {
-            outline: 3px solid var(--pdfv-focus-color, #e53935);
-            outline-offset: 1px;
-            z-index: 1;
-        }
     }
 
     .pdfviewer-toolbar {

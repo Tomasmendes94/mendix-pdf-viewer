@@ -93,10 +93,8 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
     const nav = useBoxNavigation(boxIndex, {
         wrapAround: props.navigatorWrapAround,
         activeTimeoutMs,
-        focusFirstWhenSecondaryUnmatched: props.focusFirstWhenSecondaryUnmatched,
         syncCurrentIdOnInternalNavigation: props.syncCurrentIdOnInternalNavigation,
         currentId: props.currentIdAttribute,
-        currentSecondaryId: props.currentSecondaryIdAttribute,
         shouldNavigate: props.shouldNavigateAttribute,
         fireNavigated,
         fireFailed
@@ -168,7 +166,6 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
 
     const defaultColor = props.highlightColor || "#ffd54a";
     const activeColor = props.activeHighlightColor || "#ff9800";
-    const focusColor = props.focusHighlightColor || "#e53935";
     // highlightOpacity arrives as a Big; fall back to 0.35 and clamp to 0–1.
     const rawOpacity = toNumber(props.highlightOpacity);
     const opacity = Number.isFinite(rawOpacity) ? Math.max(0, Math.min(1, rawOpacity)) : 0.35;
@@ -190,7 +187,6 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
                     defaultColor={defaultColor}
                     opacity={opacity}
                     activeColor={activeColor}
-                    focusColor={focusColor}
                     animationDurationMs={animationDurationMs}
                     rotate={rotation}
                     activeGroupId={activeGroupId}
@@ -206,7 +202,6 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
             defaultColor,
             opacity,
             activeColor,
-            focusColor,
             animationDurationMs,
             rotation,
             activeGroupId,

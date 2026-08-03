@@ -36,15 +36,13 @@ export interface BoxOverlayProps {
     opacity: number;
     /** Colour for every box in the active (navigated) group. */
     activeColor: string;
-    /** Outline colour for the single focus target. */
-    focusColor: string;
     /** Total flash duration in ms (also honours prefers-reduced-motion via CSS). */
     animationDurationMs: number;
     /** Page rotation in degrees clockwise (0/90/180/270); boxes rotate with the page. */
     rotate: number;
     /** Primary id of the active group, or undefined. */
     activeGroupId: string | undefined;
-    /** ObjectItem key of the focus target, or undefined. */
+    /** ObjectItem key of the focus target (first group member), or undefined. */
     focusKey: string | undefined;
     /** Navigation token; changing it re-triggers the flash on active boxes. */
     token: number;
@@ -57,16 +55,16 @@ export interface BoxOverlayProps {
  * percentage geometry, so they stay correct across zoom and resize with no
  * recalculation. Pointer events are off unless the widget is interactive.
  *
- * Three visual states (spec §6.1.6): idle, in-active-set, and focus-target. The
- * focus target is a member of the active set that is *additionally* outlined, so
- * the group still reads as one unit.
+ * Two visual states: idle, and active. Every box sharing the navigated primary
+ * id gets the identical active treatment; the group reads as one unit. One of
+ * them (the first in document order) is additionally scrolled to and focused for
+ * keyboard/screen-reader users, but is styled the same as the rest.
  */
 export function BoxOverlay({
     boxes,
     defaultColor,
     opacity,
     activeColor,
-    focusColor,
     animationDurationMs,
     rotate,
     activeGroupId,
@@ -77,9 +75,8 @@ export function BoxOverlay({
 }: BoxOverlayProps): ReactElement {
     const overlayStyle: CSSProperties = {
         pointerEvents: interactive ? "auto" : "none",
-        // Exposed to CSS so active/focus styling and animation stay in the stylesheet.
+        // Exposed to CSS so active styling and animation stay in the stylesheet.
         ["--pdfv-active-color" as string]: activeColor,
-        ["--pdfv-focus-color" as string]: focusColor,
         ["--pdfv-anim-duration" as string]: `${animationDurationMs}ms`
     };
 
@@ -87,12 +84,12 @@ export function BoxOverlay({
         <div className="pdfviewer-overlay" style={overlayStyle}>
             {boxes.map(box => {
                 const isActive = activeGroupId !== undefined && box.primaryId === activeGroupId;
+                // The focus target is styled identically to the rest of the active
+                // set; isFocus only drives scroll/keyboard-focus and aria-current.
                 const isFocus = box.key === focusKey;
                 const idleColor = box.color ?? defaultColor;
 
-                const className = ["pdfviewer-box", isActive ? "is-active" : "", isFocus ? "is-focus" : ""]
-                    .filter(Boolean)
-                    .join(" ");
+                const className = ["pdfviewer-box", isActive ? "is-active" : ""].filter(Boolean).join(" ");
 
                 const geom = rotateGeom(box, rotate);
                 const style: CSSProperties = {

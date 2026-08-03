@@ -8,8 +8,8 @@ microflows/nanoflows.
 - **Rendering:** continuous or paged scroll, zoom, rotate (highlights rotate with the page),
   selectable text layer, download.
 - **Highlights:** percentage-positioned boxes grouped by a primary id, with a flash-and-focus
-  navigation model (see [Highlight identity](#highlight-identity-primary-vs-secondary-id)).
-- **External control:** point three attributes at the widget and flip a flag to navigate from logic.
+  navigation model (see [Highlight identity](#highlight-identity-the-primary-id)).
+- **External control:** point two attributes at the widget and flip a flag to navigate from logic.
 
 ## Requirements
 
@@ -61,14 +61,13 @@ Boxes source so Studio Pro only offers attributes of the right entity):
 
 | Property | Type | Notes |
 |---|---|---|
-| Primary id | Integer / Long / String | **Group id.** Not unique — several boxes may share one. |
-| Secondary id | Integer / Long / String | Disambiguates within a group. `(primary, secondary)` is the unique key. |
+| Primary id | Integer / Long / String | **Group id.** Not unique — several boxes may share one; they navigate and highlight together. |
 | Page | Integer / Long | 1-based page number. |
 | X (left) | Decimal | Left edge, in the configured coordinate scale. |
 | Y (top edge) | Decimal | Top edge, in the configured scale and origin. |
 | Width | Decimal | In the configured scale. |
 | Height | Decimal | In the configured scale. |
-| Label *(optional)* | String | Tooltip + navigator list text. |
+| Label *(optional)* | String | Tooltip text. |
 | Color *(optional)* | String | Per-box CSS colour override for the idle state. |
 
 Invalid boxes are skipped (not the whole list): a missing primary id, a non-integer or `< 1` page,
@@ -94,7 +93,7 @@ with **no recalculation**. Under rotation the box geometry is transformed to mat
 Take this incoming box on page 2:
 
 ```json
-{ "id": 1, "secondaryId": "a7f3", "page": 2, "x0": 28.22, "y0": 34.68, "width": 41.53, "height": 36.9 }
+{ "id": 1, "page": 2, "x0": 28.22, "y0": 34.68, "width": 41.53, "height": 36.9 }
 ```
 
 With the defaults (**Percent (0–100)**, **Top-left**) it renders on page 2 as:
@@ -122,69 +121,59 @@ box's object context.
 
 ---
 
-## Highlight identity: primary vs. secondary id
+## Highlight identity: the primary id
 
 This is the core model — read it before wiring up navigation.
 
 - **Primary id = a logical group.** Several boxes, possibly on different pages, can share one primary
   id. The navigator steps through *groups*, so 11 boxes with 5 distinct primary ids show as 5
-  positions ("Highlight 3 of 5").
-- **Secondary id = disambiguation within a group.** The pair `(primary, secondary)` is the unique key
-  for a single box.
+  positions ("Highlight 3 of 5"). The primary id is the *only* id — boxes within a group are not
+  individually addressable.
 
-Every navigation resolves to **two effects on two different sets of boxes** — this is deliberate, and
-the reason the model has two ids:
+Every navigation targets one group and produces a single, uniform effect plus one convenience:
 
-1. **The active set** — *every* box sharing the target primary id. All of them take the active styling
-   and play the flash pulse, however many there are and whichever pages they sit on. A member on a
-   page you haven't scrolled to yet plays its pulse when that page mounts, and keeps the active styling
-   until the set is replaced.
-2. **The focus target** — *exactly one* box out of that set. Only this box gets page navigation,
-   scroll-into-view, keyboard focus, and `aria-current="location"`.
-
-How the focus target is chosen depends on where the navigation came from:
-
-- **Internally** (the navigator's previous/next arrows) there is no secondary id to work with, so the
-  focus target is the **first member of the group in document order** (page, then top, then left).
-- **Externally** (the handshake below) the focus target is the member whose **secondary id matches**.
-
-The focus target is a member of the active set *and* visually distinct — a stronger outline, not a
-different fill — so the group still reads as one unit.
+1. **The active set** — *every* box sharing the target primary id. All of them take the **identical**
+   active styling and play the flash pulse, however many there are and whichever pages they sit on. A
+   member on a page you haven't scrolled to yet plays its pulse when that page mounts, and keeps the
+   active styling until the set is replaced.
+2. **The focus target** — for scroll/keyboard convenience, *one* box out of the set (always the
+   **first member in document order**: page, then top, then left) additionally gets page navigation,
+   scroll-into-view, keyboard focus, and `aria-current="location"`. It is styled **exactly like the
+   rest of the set** — there is no separate focus colour or outline; the whole group reads as one unit.
 
 > **Id comparison.** Mendix delivers Integer/Long/Decimal attributes as `Big` objects and String
 > attributes as strings, so `1` and `Big(1)` are not `===`-equal. Every id comparison in this widget
-> routes through a single `normalizeId()` helper (trims whitespace, does **not** lowercase — the
-> secondary id may be case-significant). When wiring up **Current id** / **Primary id** etc., match
-> the attribute types so values round-trip cleanly.
+> routes through a single `normalizeId()` helper (trims whitespace, does **not** lowercase — a String
+> id may be case-significant). When wiring up **Current id** / **Primary id**, match the attribute
+> types so values round-trip cleanly.
 
 ---
 
 ## Controlling navigation from outside the widget
 
-Three editable attributes in the **External control** group let a microflow/nanoflow drive the viewer:
+Two editable attributes in the **External control** group let a microflow/nanoflow drive the viewer:
 
 - **Current id** — the primary id (group) to navigate to. Match the Primary id type.
-- **Current secondary id** — the secondary id of the box to focus. Match the Secondary id type.
 - **Should navigate** — a Boolean flag; setting it `true` triggers one navigation.
 
 ### The handshake
 
-When **Should navigate** turns `true` (and all three attributes are available and the flag is not
+When **Should navigate** turns `true` (and both attributes are available and the flag is not
 read-only), the widget:
 
-1. **Builds the active set** — every box whose primary id equals **Current id**; all flash.
-2. **Picks the focus target** — the member whose secondary id equals **Current secondary id**; scroll,
-   page switch and keyboard focus apply to that box only.
+1. **Builds the active set** — every box whose primary id equals **Current id**; all flash identically.
+2. **Focuses the first member** of that set in document order — scroll, page switch and keyboard focus
+   land on that box (it is styled the same as the rest of the set).
 3. Fires **On box navigated**.
 4. Writes **Should navigate** back to `false`.
 
 ### Sample microflow
 
-Typical trigger: a user picks a search result / table row that carries a box's ids. A microflow (on a
-button, or a data-grid row click) does:
+Typical trigger: a user picks a search result / table row that carries a highlight's group id. A
+microflow (on a button, or a data-grid row click) does:
 
 1. **Change** your context/state object: set `CurrentId = <the group's primary id>`,
-   `CurrentSecondaryId = <the box's secondary id>`, `ShouldNavigate = true`.
+   `ShouldNavigate = true`.
 2. **Commit** (with events) or otherwise refresh that object so the widget's attributes update.
 
 That's the whole caller side — no "reset the flag" step. The widget performs the navigation, fires
@@ -195,22 +184,19 @@ That's the whole caller side — no "reset the flag" step. The widget performs t
 | Situation | Behaviour |
 |---|---|
 | Primary id matches nothing | No active set, no focus. Fires **On navigation failed**. Flag still reset to `false` (so the next request isn't swallowed). |
-| Primary matches, secondary matches no member | Whole active set still flashes. Focus depends on **Focus first when secondary unmatched** (default true → focus first member; false → flash only). Fires **On navigation failed**, resets the flag. |
-| Secondary id empty / unavailable | Treated as "matches no member" (not a wildcard). |
-| Secondary matches more than one member | Uses the first in document order, logs one warning naming both ids. |
+| Current id empty / unavailable | Treated as "matches nothing" — see above. |
 | Attributes are read-only | Navigation still runs; the `false` write-back is skipped with one warning. |
 | Boxes still loading when the flag arrives | The request is queued and runs once the boxes load. The flag is not reset until it actually runs. |
 
-> **Write-back on internal navigation.** With **Write ids back on internal navigation** (default on),
-> when the user navigates via the widget's own UI, *both* ids are written back — the primary from the
-> group and the secondary from the box that actually received focus — so the two attributes always
-> describe the same box.
+> **Write-back on internal navigation.** With **Write id back on internal navigation** (default on),
+> when the user navigates via the widget's own UI, the current group's primary id is written back to
+> **Current id**, so the attribute always reflects the group on screen.
 
 > **Loop guard.** The `false` write-back re-renders the widget and re-runs the effect that watches the
-> flag. The widget remembers the last handled `(primary, secondary, flag)` triple and bails on a
-> duplicate — this is what prevents an infinite navigation loop. The triple (not just the primary)
-> matters: `(4, "a") → (4, "b")` is a real re-navigation (same flash set, different focus) and is not
-> swallowed. **Do not remove this guard** (see the comment in `useBoxNavigation.ts`).
+> flag. The widget remembers the last handled primary id and bails on a duplicate — this is what
+> prevents an infinite navigation loop. Re-navigating to the *same* id still works: the flag goes
+> `false` first, which resets the guard. **Do not remove this guard** (see the comment in
+> `useBoxNavigation.ts`).
 
 ---
 
@@ -222,12 +208,11 @@ on by default too.
 - **Toolbar & display:** Show toolbar (master), Show page controls, Show zoom controls, Show rotate
   control, Show download, Show text layer, Scroll mode (continuous | paged), Default/Min/Max zoom.
 - **Coordinates:** Coordinate origin, Coordinate scale (see above).
-- **Highlight styling:** Highlight color + opacity (idle), Active highlight color (the flash set),
-  Focus highlight color (the focus target's outline).
+- **Highlight styling:** Highlight color + opacity (idle), Active highlight color (applied to the
+  whole navigated group).
 - **Navigation:** Show box navigator, Show box counter (the "Highlight X of N" counter plus region
-  info), Wrap around at ends (default off — arrows disable at the ends instead), Focus first when
-  secondary unmatched, Write ids back on internal navigation, Flash animation (ms), Active highlight
-  timeout (ms; `0` = keep until replaced).
+  info), Wrap around at ends (default off — arrows disable at the ends instead), Write id back on
+  internal navigation, Flash animation (ms), Active highlight timeout (ms; `0` = keep until replaced).
 
 The navigator is previous/next arrows plus the counter — there is no type-an-id field or expandable
 highlight list (removed at customer request; jump-to-a-specific-highlight is done via
@@ -243,12 +228,12 @@ navigator is off, the zoom bounds when zoom controls are off).
 - The toolbar is a `role="toolbar"`; the navigator within it is a `role="group"`.
 - With the navigator focused, `ArrowLeft` / `ArrowRight` move between highlight groups — keys are not
   hijacked globally.
-- On navigation the focus target receives real DOM focus (`tabIndex=-1` + `.focus({preventScroll})`),
-  so screen readers and keyboard users follow along. `aria-current="location"` is set on the **focus
-  target only**; other active-set members get an `aria-label` stating their position
-  ("Highlight 4, region 2 of 3").
+- On navigation the first group member receives real DOM focus (`tabIndex=-1` +
+  `.focus({preventScroll})`), so screen readers and keyboard users follow along.
+  `aria-current="location"` is set on that box only; every active-set member (it included) gets an
+  `aria-label` stating its position ("Highlight 4, region 2 of 3").
 - **Reduced motion:** with `prefers-reduced-motion: reduce`, the flash pulse is suppressed and scrolls
-  use `behavior: "auto"` — the static active/focus styling still applies.
+  use `behavior: "auto"` — the static active styling still applies.
 
 ---
 

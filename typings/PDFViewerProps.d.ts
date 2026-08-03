@@ -27,7 +27,6 @@ export interface PDFViewerContainerProps {
     urlAttribute?: EditableValue<string>;
     boxes?: ListValue;
     boxIdAttribute?: ListAttributeValue<Big | string>;
-    boxSecondaryIdAttribute?: ListAttributeValue<Big | string>;
     boxPageAttribute?: ListAttributeValue<Big>;
     boxX0Attribute?: ListAttributeValue<Big>;
     boxY0Attribute?: ListAttributeValue<Big>;
@@ -36,7 +35,6 @@ export interface PDFViewerContainerProps {
     boxLabelAttribute?: ListAttributeValue<string>;
     boxColorAttribute?: ListAttributeValue<string>;
     currentIdAttribute?: EditableValue<Big | string>;
-    currentSecondaryIdAttribute?: EditableValue<Big | string>;
     shouldNavigateAttribute?: EditableValue<boolean>;
     onBoxClick?: ListActionValue;
     onBoxNavigated?: ActionValue;
@@ -58,11 +56,9 @@ export interface PDFViewerContainerProps {
     highlightColor: string;
     highlightOpacity: Big;
     activeHighlightColor: string;
-    focusHighlightColor: string;
     showBoxNavigator: boolean;
     showBoxCounter: boolean;
     navigatorWrapAround: boolean;
-    focusFirstWhenSecondaryUnmatched: boolean;
     syncCurrentIdOnInternalNavigation: boolean;
     animationDurationMs: number;
     activeHighlightTimeoutMs: number;
@@ -86,7 +82,6 @@ export interface PDFViewerPreviewProps {
     urlAttribute: string;
     boxes: {} | { caption: string } | { type: string } | null;
     boxIdAttribute: string;
-    boxSecondaryIdAttribute: string;
     boxPageAttribute: string;
     boxX0Attribute: string;
     boxY0Attribute: string;
@@ -95,7 +90,6 @@ export interface PDFViewerPreviewProps {
     boxLabelAttribute: string;
     boxColorAttribute: string;
     currentIdAttribute: string;
-    currentSecondaryIdAttribute: string;
     shouldNavigateAttribute: string;
     onBoxClick: {} | null;
     onBoxNavigated: {} | null;
@@ -117,11 +111,9 @@ export interface PDFViewerPreviewProps {
     highlightColor: string;
     highlightOpacity: number | null;
     activeHighlightColor: string;
-    focusHighlightColor: string;
     showBoxNavigator: boolean;
     showBoxCounter: boolean;
     navigatorWrapAround: boolean;
-    focusFirstWhenSecondaryUnmatched: boolean;
     syncCurrentIdOnInternalNavigation: boolean;
     animationDurationMs: number | null;
     activeHighlightTimeoutMs: number | null;

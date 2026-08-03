@@ -57,15 +57,6 @@
                     <attributeType name="String"/>
                 </attributeTypes>
             </property>
-            <property key="boxSecondaryIdAttribute" type="attribute" dataSource="boxes" required="false">
-                <caption>Secondary id</caption>
-                <description>Secondary id. Together with the primary id, uniquely identifies a single box.</description>
-                <attributeTypes>
-                    <attributeType name="Integer"/>
-                    <attributeType name="Long"/>
-                    <attributeType name="String"/>
-                </attributeTypes>
-            </property>
             <property key="boxPageAttribute" type="attribute" dataSource="boxes" required="false">
                 <caption>Page</caption>
                 <description>1-based page number the box sits on.</description>
@@ -104,7 +95,7 @@
             </property>
             <property key="boxLabelAttribute" type="attribute" dataSource="boxes" required="false">
                 <caption>Label (optional)</caption>
-                <description>Optional text used as the box tooltip and in the navigator list.</description>
+                <description>Optional text used as the box tooltip.</description>
                 <attributeTypes>
                     <attributeType name="String"/>
                 </attributeTypes>
@@ -121,15 +112,6 @@
             <property key="currentIdAttribute" type="attribute" required="false">
                 <caption>Current id</caption>
                 <description>Editable attribute holding the primary id to navigate to. Match the Primary id type.</description>
-                <attributeTypes>
-                    <attributeType name="Integer"/>
-                    <attributeType name="Long"/>
-                    <attributeType name="String"/>
-                </attributeTypes>
-            </property>
-            <property key="currentSecondaryIdAttribute" type="attribute" required="false">
-                <caption>Current secondary id</caption>
-                <description>Editable attribute holding the secondary id of the box to focus. Match the Secondary id type.</description>
                 <attributeTypes>
                     <attributeType name="Integer"/>
                     <attributeType name="Long"/>
@@ -155,7 +137,7 @@
             </property>
             <property key="onNavigationFailed" type="action" required="false">
                 <caption>On navigation failed</caption>
-                <description>Runs when a navigation request cannot be resolved (unknown primary id, or secondary id matching no member).</description>
+                <description>Runs when a navigation request cannot be resolved (the primary id matches no box).</description>
             </property>
             <property key="onDocumentLoaded" type="action" required="false">
                 <caption>On document loaded</caption>
@@ -242,11 +224,7 @@
                 </property>
                 <property key="activeHighlightColor" type="string" required="false" defaultValue="#ff9800">
                     <caption>Active highlight color</caption>
-                    <description>CSS colour for every box in the navigated group (the active set).</description>
-                </property>
-                <property key="focusHighlightColor" type="string" required="false" defaultValue="#e53935">
-                    <caption>Focus highlight color</caption>
-                    <description>CSS colour for the single focus target's outline (distinguishes it within the active set).</description>
+                    <description>CSS colour applied to every box in the navigated group (they all share it).</description>
                 </property>
             </propertyGroup>
             <propertyGroup caption="Navigation">
@@ -262,13 +240,9 @@
                     <caption>Wrap around at ends</caption>
                     <description>When on, next/previous wrap past the last/first group instead of stopping.</description>
                 </property>
-                <property key="focusFirstWhenSecondaryUnmatched" type="boolean" defaultValue="true">
-                    <caption>Focus first when secondary unmatched</caption>
-                    <description>On external control, when the secondary id matches no member: true focuses the first group member; false flashes the set without scrolling or focusing.</description>
-                </property>
                 <property key="syncCurrentIdOnInternalNavigation" type="boolean" defaultValue="true">
-                    <caption>Write ids back on internal navigation</caption>
-                    <description>When the user navigates via the widget UI, write the current primary and secondary ids back to the External control attributes.</description>
+                    <caption>Write id back on internal navigation</caption>
+                    <description>When the user navigates via the widget UI, write the current primary id back to the External control attribute.</description>
                 </property>
                 <property key="animationDurationMs" type="integer" required="true" defaultValue="1200">
                     <caption>Flash animation (ms)</caption>

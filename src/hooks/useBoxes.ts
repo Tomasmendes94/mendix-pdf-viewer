@@ -17,10 +17,8 @@ export interface Box {
     /** The raw Mendix object, so actions can run in its context later. */
     item: ObjectItem;
     primaryId: string;
-    secondaryId: string | undefined;
-    /** Raw, typed id values (Big/string) — used for type-preserving write-back. */
+    /** Raw, typed id value (Big/string) — used for type-preserving write-back. */
     primaryIdNative: NativeId;
-    secondaryIdNative: NativeId;
     page: number;
     /** Geometry as CSS percentages (0–100), already origin/scale-normalised and clamped. */
     leftPct: number;
@@ -84,7 +82,6 @@ export function useBoxes(props: PDFViewerContainerProps): BoxIndex {
     const {
         boxes,
         boxIdAttribute,
-        boxSecondaryIdAttribute,
         boxPageAttribute,
         boxX0Attribute,
         boxY0Attribute,
@@ -123,7 +120,6 @@ export function useBoxes(props: PDFViewerContainerProps): BoxIndex {
             items: boxes.items.length,
             attrsMapped: {
                 primaryId: !!boxIdAttribute,
-                secondaryId: !!boxSecondaryIdAttribute,
                 page: !!boxPageAttribute,
                 x0: !!boxX0Attribute,
                 y0: !!boxY0Attribute,
@@ -145,8 +141,6 @@ export function useBoxes(props: PDFViewerContainerProps): BoxIndex {
                 warnOnce(`box-noid-${item.id}`, `Skipping box ${item.id}: missing/empty primary id.`);
                 continue;
             }
-            const secondaryRaw = boxSecondaryIdAttribute?.get(item).value;
-
             const page = readNumber(boxPageAttribute, item);
             if (!Number.isFinite(page) || !Number.isInteger(page) || page < 1) {
                 warnOnce(`box-page-${item.id}`, `Skipping box ${item.id}: invalid page "${page}".`);
@@ -189,9 +183,7 @@ export function useBoxes(props: PDFViewerContainerProps): BoxIndex {
                 key: item.id,
                 item,
                 primaryId,
-                secondaryId: normalizeId(secondaryRaw),
                 primaryIdNative: primaryRaw,
-                secondaryIdNative: secondaryRaw,
                 page,
                 leftPct,
                 topPct,
@@ -251,7 +243,6 @@ export function useBoxes(props: PDFViewerContainerProps): BoxIndex {
                 ? {
                       firstBox: {
                           primaryId: parsed[0].primaryId,
-                          secondaryId: parsed[0].secondaryId,
                           page: parsed[0].page,
                           leftPct: parsed[0].leftPct,
                           topPct: parsed[0].topPct,
@@ -267,7 +258,6 @@ export function useBoxes(props: PDFViewerContainerProps): BoxIndex {
     }, [
         boxes,
         boxIdAttribute,
-        boxSecondaryIdAttribute,
         boxPageAttribute,
         boxX0Attribute,
         boxY0Attribute,

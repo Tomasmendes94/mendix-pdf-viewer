@@ -18,7 +18,7 @@ function pageRange(boxes: Box[]): string {
  * The box navigator: steps through primary-id groups (not individual boxes) with
  * previous/next arrows plus a position counter. The focus target for internal
  * navigation is the first group member in document order. External control
- * (currentId/currentSecondaryId/shouldNavigate) is handled in useBoxNavigation.
+ * (currentId/shouldNavigate) is handled in useBoxNavigation.
  */
 export function Navigator({ nav, showCounter }: NavigatorProps): ReactElement {
     const { total, index: pos, activeGroup } = nav;
