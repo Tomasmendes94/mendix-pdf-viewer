@@ -173,11 +173,6 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
     const renderOverlay = useCallback(
         (pageNumber: number): ReactElement | null => {
             const pageBoxes = boxIndex.boxesByPage.get(pageNumber);
-            // TEMP DEBUG (remove before shipping): overlay lookup per rendered page.
-            // If a page renders 0 boxes but you expected some, the box's Page value
-            // doesn't match the rendered page number (e.g. 0-based vs 1-based).
-            // eslint-disable-next-line no-console
-            console.info(`[PDFViewer] overlay page ${pageNumber}: ${pageBoxes?.length ?? 0} box(es).`);
             if (!pageBoxes || pageBoxes.length === 0) {
                 return null;
             }

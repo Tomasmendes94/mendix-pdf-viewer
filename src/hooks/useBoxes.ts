@@ -95,40 +95,14 @@ export function useBoxes(props: PDFViewerContainerProps): BoxIndex {
 
     return useMemo<BoxIndex>(() => {
         if (!boxes) {
-            // TEMP DEBUG (remove before shipping): no Boxes data source selected.
-            // eslint-disable-next-line no-console
-            console.info("[PDFViewer] boxes: no data source configured.");
             return EMPTY_INDEX;
         }
         if (boxes.status === ValueStatus.Loading) {
-            // TEMP DEBUG (remove before shipping): data source still loading.
-            // eslint-disable-next-line no-console
-            console.info("[PDFViewer] boxes: data source loading…");
             return { ...EMPTY_INDEX, status: "loading" };
         }
         if (boxes.status !== ValueStatus.Available || !boxes.items) {
-            // TEMP DEBUG (remove before shipping): data source unavailable.
-            // eslint-disable-next-line no-console
-            console.info("[PDFViewer] boxes: data source unavailable (status:", boxes.status, ").");
             return { ...EMPTY_INDEX, status: "unavailable" };
         }
-
-        // TEMP DEBUG (remove before shipping): confirm the item count + attribute mapping.
-        // A missing attribute here (false) means it isn't mapped in Studio Pro.
-        // eslint-disable-next-line no-console
-        console.info("[PDFViewer] boxes: data source available.", {
-            items: boxes.items.length,
-            attrsMapped: {
-                primaryId: !!boxIdAttribute,
-                page: !!boxPageAttribute,
-                x0: !!boxX0Attribute,
-                y0: !!boxY0Attribute,
-                width: !!boxWidthAttribute,
-                height: !!boxHeightAttribute
-            },
-            coordinateOrigin,
-            coordinateScale
-        });
 
         const toPercent = (value: number): number => (coordinateScale === "fraction0to1" ? value * 100 : value);
 
@@ -230,28 +204,6 @@ export function useBoxes(props: PDFViewerContainerProps): BoxIndex {
                 box.groupSize = group.length;
             }
         });
-
-        // TEMP DEBUG (remove before shipping): how many boxes survived parsing and
-        // where they landed. parsed < items means some were skipped — look above
-        // for the matching "[PDFViewer] Skipping box …" warnings for the reason.
-        // eslint-disable-next-line no-console
-        console.info(
-            `[PDFViewer] boxes: parsed ${parsed.length} of ${boxes.items.length}; ` +
-                `${groupOrder.length} group(s); pages with boxes:`,
-            [...boxesByPage.keys()].sort((a, b) => a - b),
-            parsed.length > 0
-                ? {
-                      firstBox: {
-                          primaryId: parsed[0].primaryId,
-                          page: parsed[0].page,
-                          leftPct: parsed[0].leftPct,
-                          topPct: parsed[0].topPct,
-                          widthPct: parsed[0].widthPct,
-                          heightPct: parsed[0].heightPct
-                      }
-                  }
-                : "(no boxes survived parsing)"
-        );
 
         return { status: "available", boxes: parsed, groups, groupOrder, boxesByPage };
         // eslint-disable-next-line react-hooks/exhaustive-deps
