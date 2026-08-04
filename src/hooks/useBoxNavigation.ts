@@ -90,9 +90,6 @@ export function useBoxNavigation(index: BoxIndex, options: UseBoxNavigationOptio
     const lastHandledRef = useRef<string | undefined>(undefined);
     // A request that arrived while the boxes datasource was still loading.
     const pendingRef = useRef<string | undefined>(undefined);
-    // Latest external primary id, so the refresh effect can read it without
-    // re-firing every time currentId changes (it acts only on a real refresh).
-    const extPrimaryRef = useRef<string | undefined>(undefined);
 
     // --- Low-level state mutation shared by internal + external navigation. ---
 
@@ -259,30 +256,23 @@ export function useBoxNavigation(index: BoxIndex, options: UseBoxNavigationOptio
         handleExternalRequest(queued !== undefined ? queued : extPrimary);
     }, [flagOn, primaryReady, extPrimary, boxStatus, handleExternalRequest]);
 
-    // Keep the ref current. Declared before the refresh effect so, when both
-    // extPrimary and the index change in one commit, the ref is fresh first.
+    // Focus the current id whenever the box index refreshes AND whenever the
+    // current id first becomes available/changes. Depending on both `groups`
+    // (fresh identity only on a real refresh — useBoxes memoises it) and
+    // `extPrimary` closes the first-open race: the two data sources become
+    // available in separate commits in an undefined order, so keying on only one
+    // of them would miss whichever arrives last. It stays quiet on unrelated
+    // re-renders (zoom/rotate change neither dep). Intentionally silent: no
+    // fireNavigated, and it never touches the shouldNavigate flag or its guard.
     useEffect(() => {
-        extPrimaryRef.current = extPrimary;
-    }, [extPrimary]);
-
-    // Focus the current id whenever the box index refreshes (and on first load).
-    // `groups` only gets a fresh identity when the boxes datasource actually
-    // changes (useBoxes memoises it), so this fires on refresh — not on unrelated
-    // re-renders like zoom/rotate. It is intentionally silent: no fireNavigated,
-    // and it never touches the shouldNavigate flag or its loop guard.
-    useEffect(() => {
-        if (!focusCurrentIdOnRefresh || boxStatus !== "available") {
+        if (!focusCurrentIdOnRefresh || boxStatus !== "available" || extPrimary === undefined) {
             return;
         }
-        const primary = extPrimaryRef.current;
-        if (primary === undefined) {
-            return;
-        }
-        const group = groups.get(primary);
+        const group = groups.get(extPrimary);
         if (group && group.length > 0) {
-            applyNavigation(primary, group[0]);
+            applyNavigation(extPrimary, group[0]);
         }
-    }, [groups, boxStatus, focusCurrentIdOnRefresh, applyNavigation]);
+    }, [groups, boxStatus, extPrimary, focusCurrentIdOnRefresh, applyNavigation]);
 
     // Optional auto-clear of the active set after a timeout.
     useEffect(() => {

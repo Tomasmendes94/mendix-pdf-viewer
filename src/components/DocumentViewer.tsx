@@ -82,6 +82,10 @@ export function DocumentViewer({
     const [numPages, setNumPages] = useState(0);
     const containerRef = useRef<HTMLDivElement>(null);
     const [pageWidth, setPageWidth] = useState<number | undefined>(undefined);
+    // Bumped whenever a page finishes rendering its canvas. The focus effect
+    // depends on it so a scroll requested before the target's page was laid out
+    // retries once the page actually has a size (see the zero-size guard below).
+    const [renderTick, setRenderTick] = useState(0);
     // The page our own scroll-to effect last applied. Lets us distinguish a
     // scroll we caused from a page change the observer reported, avoiding a loop.
     const appliedPageRef = useRef<number | undefined>(undefined);
@@ -195,14 +199,46 @@ export function DocumentViewer({
             // so a later currentPage/numPages change for this token retries.
             return;
         }
-        const reduce = prefersReducedMotion();
-        scrollWithinContainer(container, target, !reduce);
+        if (target.getBoundingClientRect().height < 1) {
+            // The page is in the DOM but react-pdf hasn't rendered its canvas yet,
+            // so the box has no real geometry (common on first open, while the PDF
+            // is still loading). Leave focusedTokenRef unset so renderTick retries
+            // once the page is laid out, instead of scrolling to the wrong place.
+            return;
+        }
+
+        // Layout-shift guard (continuous mode, first open). Pages render their
+        // canvases asynchronously and out of order; every page ABOVE the target
+        // grows from ~0 to full height as it renders, pushing the target down
+        // after we scroll. So we only "finalise" this navigation once every page
+        // up to and including the target's is laid out. Until then we re-centre
+        // on each renderTick (leaving the token pending) so the target stays put
+        // as the pages above it settle. Pages below the target don't matter.
+        const targetPage = Number(target.closest<HTMLElement>("[data-page-number]")?.dataset.pageNumber);
+        let settled = true;
+        if (scrollMode === "continuous" && Number.isFinite(targetPage)) {
+            container.querySelectorAll<HTMLElement>("[data-page-number]").forEach(pageEl => {
+                const n = Number(pageEl.dataset.pageNumber);
+                if (n <= targetPage && pageEl.getBoundingClientRect().height < 1) {
+                    settled = false;
+                }
+            });
+        }
+
+        // Instant re-centres while the layout is still settling (avoids a train
+        // of interrupted smooth scrolls); a single smooth scroll once settled.
+        const smooth = !prefersReducedMotion() && settled;
+        scrollWithinContainer(container, target, smooth);
         // Focus after the scroll is under way; preventScroll so focus doesn't
         // fight the smooth scroll we just started.
         target.focus({ preventScroll: true });
+        if (!settled) {
+            // Come back on the next page render to re-centre / finalise.
+            return;
+        }
         // This navigation is satisfied; ignore further incidental currentPage changes.
         focusedTokenRef.current = focusToken;
-    }, [focusKey, focusToken, numPages, currentPage, scrollMode]);
+    }, [focusKey, focusToken, numPages, currentPage, scrollMode, renderTick]);
 
     const handleLoadSuccess = useCallback(
         ({ numPages: loadedPages }: { numPages: number }) => {
@@ -213,6 +249,8 @@ export function DocumentViewer({
         },
         [onLoaded, onNumPages]
     );
+
+    const handlePageRenderSuccess = useCallback(() => setRenderTick(t => t + 1), []);
 
     const handleLoadError = useCallback(
         (error: Error) => {
@@ -231,6 +269,7 @@ export function DocumentViewer({
                 rotate={rotate}
                 renderTextLayer={renderTextLayer}
                 renderAnnotationLayer={false}
+                onRenderSuccess={handlePageRenderSuccess}
             />
             {renderOverlay?.(pageNumber)}
         </div>
