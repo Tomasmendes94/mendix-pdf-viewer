@@ -94,6 +94,7 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
         wrapAround: props.navigatorWrapAround,
         activeTimeoutMs,
         syncCurrentIdOnInternalNavigation: props.syncCurrentIdOnInternalNavigation,
+        focusCurrentIdOnRefresh: props.focusCurrentIdOnRefresh,
         currentId: props.currentIdAttribute,
         shouldNavigate: props.shouldNavigateAttribute,
         fireNavigated,

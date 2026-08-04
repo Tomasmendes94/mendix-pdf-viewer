@@ -244,6 +244,10 @@
                     <caption>Write id back on internal navigation</caption>
                     <description>When the user navigates via the widget UI, write the current primary id back to the External control attribute.</description>
                 </property>
+                <property key="focusCurrentIdOnRefresh" type="boolean" defaultValue="false">
+                    <caption>Focus current id on refresh</caption>
+                    <description>When the highlight boxes reload, re-focus the group named by Current id (when it is not empty), without needing the Should navigate flag. Also focuses it on first load.</description>
+                </property>
                 <property key="animationDurationMs" type="integer" required="true" defaultValue="1200">
                     <caption>Flash animation (ms)</caption>
                     <description>Total duration of the active-set flash. Respects prefers-reduced-motion.</description>

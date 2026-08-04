@@ -38,6 +38,8 @@ export interface UseBoxNavigationOptions {
     activeTimeoutMs: number;
     /** Write the current id back to the external attribute when the user navigates internally. */
     syncCurrentIdOnInternalNavigation: boolean;
+    /** Re-focus the group named by currentId whenever the box index refreshes (and on first load). */
+    focusCurrentIdOnRefresh: boolean;
     currentId: IdEditable;
     shouldNavigate: BoolEditable;
     /** Fire the On box navigated action. */
@@ -67,6 +69,7 @@ export function useBoxNavigation(index: BoxIndex, options: UseBoxNavigationOptio
         wrapAround,
         activeTimeoutMs,
         syncCurrentIdOnInternalNavigation,
+        focusCurrentIdOnRefresh,
         currentId,
         shouldNavigate,
         fireNavigated,
@@ -87,6 +90,9 @@ export function useBoxNavigation(index: BoxIndex, options: UseBoxNavigationOptio
     const lastHandledRef = useRef<string | undefined>(undefined);
     // A request that arrived while the boxes datasource was still loading.
     const pendingRef = useRef<string | undefined>(undefined);
+    // Latest external primary id, so the refresh effect can read it without
+    // re-firing every time currentId changes (it acts only on a real refresh).
+    const extPrimaryRef = useRef<string | undefined>(undefined);
 
     // --- Low-level state mutation shared by internal + external navigation. ---
 
@@ -252,6 +258,31 @@ export function useBoxNavigation(index: BoxIndex, options: UseBoxNavigationOptio
         lastHandledRef.current = extPrimary;
         handleExternalRequest(queued !== undefined ? queued : extPrimary);
     }, [flagOn, primaryReady, extPrimary, boxStatus, handleExternalRequest]);
+
+    // Keep the ref current. Declared before the refresh effect so, when both
+    // extPrimary and the index change in one commit, the ref is fresh first.
+    useEffect(() => {
+        extPrimaryRef.current = extPrimary;
+    }, [extPrimary]);
+
+    // Focus the current id whenever the box index refreshes (and on first load).
+    // `groups` only gets a fresh identity when the boxes datasource actually
+    // changes (useBoxes memoises it), so this fires on refresh — not on unrelated
+    // re-renders like zoom/rotate. It is intentionally silent: no fireNavigated,
+    // and it never touches the shouldNavigate flag or its loop guard.
+    useEffect(() => {
+        if (!focusCurrentIdOnRefresh || boxStatus !== "available") {
+            return;
+        }
+        const primary = extPrimaryRef.current;
+        if (primary === undefined) {
+            return;
+        }
+        const group = groups.get(primary);
+        if (group && group.length > 0) {
+            applyNavigation(primary, group[0]);
+        }
+    }, [groups, boxStatus, focusCurrentIdOnRefresh, applyNavigation]);
 
     // Optional auto-clear of the active set after a timeout.
     useEffect(() => {

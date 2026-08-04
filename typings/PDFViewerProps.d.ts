@@ -60,6 +60,7 @@ export interface PDFViewerContainerProps {
     showBoxCounter: boolean;
     navigatorWrapAround: boolean;
     syncCurrentIdOnInternalNavigation: boolean;
+    focusCurrentIdOnRefresh: boolean;
     animationDurationMs: number;
     activeHighlightTimeoutMs: number;
 }
@@ -115,6 +116,7 @@ export interface PDFViewerPreviewProps {
     showBoxCounter: boolean;
     navigatorWrapAround: boolean;
     syncCurrentIdOnInternalNavigation: boolean;
+    focusCurrentIdOnRefresh: boolean;
     animationDurationMs: number | null;
     activeHighlightTimeoutMs: number | null;
 }
