@@ -272,7 +272,10 @@ export function useBoxNavigation(index: BoxIndex, options: UseBoxNavigationOptio
         if (group && group.length > 0) {
             applyNavigation(extPrimary, group[0]);
         }
-    }, [groups, boxStatus, extPrimary, focusCurrentIdOnRefresh, applyNavigation]);
+        // index.groupOrder is a dep on purpose: a real refresh gives it (and
+        // `groups`) a fresh identity, which is what should re-trigger this focus.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [groups, boxStatus, extPrimary, focusCurrentIdOnRefresh, applyNavigation, index.groupOrder]);
 
     // Optional auto-clear of the active set after a timeout.
     useEffect(() => {

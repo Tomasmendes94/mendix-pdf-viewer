@@ -103,6 +103,11 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
 
     const { activeGroupId, focusKey, token } = nav;
 
+    // 1-based page of the focus target, so the viewer can scroll toward it even
+    // before its box is mounted (paged mode, or an out-of-window page in the
+    // virtualized continuous mode).
+    const focusPage = focusKey ? boxIndex.boxes.find(b => b.key === focusKey)?.page : undefined;
+
     // Paged mode: the focus target may live on a page that isn't mounted, so
     // switch to it on each navigation. Continuous mode keeps all pages mounted,
     // so DocumentViewer's focus effect handles scrolling without a page switch.
@@ -259,6 +264,7 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
                     onLoadError={handleLoadError}
                     renderOverlay={renderOverlay}
                     focusKey={focusKey}
+                    focusPage={focusPage}
                     focusToken={token}
                     scale={scale}
                     rotate={rotation}
