@@ -62,6 +62,7 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
     // --- Viewer state (page / zoom / rotation) ---
     const [numPages, setNumPages] = useState(0);
     const [currentPage, setCurrentPage] = useState(1);
+    const [pageNavigationToken, setPageNavigationToken] = useState(0);
     const [scale, setScale] = useState(defaultZoom);
     const [rotation, setRotation] = useState(0);
 
@@ -77,6 +78,7 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
             const clamped = Math.max(1, page);
             return clamped === prev ? prev : clamped;
         });
+        setPageNavigationToken(token => token + 1);
     }, []);
 
     const handleVisiblePageChange = useCallback((page: number) => setCurrentPage(page), []);
@@ -271,6 +273,7 @@ export function PDFViewer(props: PDFViewerContainerProps): ReactElement {
                     renderTextLayer={props.showTextLayer}
                     scrollMode={scrollMode}
                     currentPage={currentPage}
+                    pageNavigationToken={pageNavigationToken}
                     onNumPages={handleNumPages}
                     onVisiblePageChange={handleVisiblePageChange}
                 />

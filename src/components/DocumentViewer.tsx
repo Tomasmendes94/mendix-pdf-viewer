@@ -12,25 +12,15 @@ export type ScrollMode = "continuous" | "paged";
 // How many pages to render above and below the visible range so scrolling reveals
 // an already-rendered page rather than a placeholder. Larger = smoother scroll but
 // more canvases in memory.
-const OVERSCAN = 2;
+const OVERSCAN = 4;
 
 // Pages initially mounted before the IntersectionObserver first reports (so the
 // top of the document renders immediately on open / after a new document loads).
-const INITIAL_WINDOW_END = 5;
+const INITIAL_WINDOW_END = 1;
 
 // Fallback page aspect ratio (height / width ≈ A4 portrait) for estimating the
 // height of pages that have not rendered yet, before any real page is measured.
 const DEFAULT_ASPECT = 1.414;
-
-// After a page-number jump the target's neighbours mount and correct their
-// heights, nudging the target a little. We re-pin to the target on each page
-// render (renderTick) and consider the jump "settled" once no render has
-// happened for this long — at which point the layout around the target is stable.
-const SETTLE_IDLE_MS = 200;
-
-// Safety release for a jump whose target page fails to render. Normally the
-// shorter idle timeout takes over as soon as the target has real geometry.
-const SETTLE_LOAD_TIMEOUT_MS = 2000;
 
 // How long after the last scroll event the scrollbar is considered idle. While
 // the user is actively dragging we defer mounting page canvases (see below).
@@ -38,10 +28,14 @@ const SCROLL_IDLE_MS = 150;
 
 // pdf.js document options. Kept at module scope so the reference is stable — an
 // inline object would make react-pdf reload the whole document on every render.
-// disableAutoFetch stops pdf.js from eagerly pulling the entire file in the
-// background; combined with windowing, pages load on demand (benefits servers
-// that support HTTP range requests, harmless otherwise).
-const DOCUMENT_OPTIONS = { disableAutoFetch: true, disableStream: false } as const;
+// Disabling both streaming and auto-fetch keeps large remote PDFs on demand.
+// Keep chunks small: non-linearized PDFs can reference tiny objects throughout
+// the file, and large chunks amplify those scattered reads into huge transfers.
+const DOCUMENT_OPTIONS = {
+    disableAutoFetch: true,
+    disableStream: true,
+    rangeChunkSize:  2 * 1024 * 1024
+} as const;
 
 export interface DocumentViewerProps {
     file: PdfFile;
@@ -67,27 +61,24 @@ export interface DocumentViewerProps {
     scrollMode: ScrollMode;
     /** 1-based page to show (paged mode) or scroll to (continuous mode). */
     currentPage: number;
+    /** Changes only for explicit page-control navigation, not observer updates. */
+    pageNavigationToken: number;
     /** Reports the loaded page count once the document opens. */
     onNumPages?: (numPages: number) => void;
     /** Continuous mode only: reports the most-visible page as the user scrolls. */
     onVisiblePageChange?: (page: number) => void;
 }
 
-/** True when the user has asked the OS to minimise motion. */
-function prefersReducedMotion(): boolean {
-    return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 /**
  * Scrolls `el` to the centre of `container` WITHOUT scrolling the browser
  * window (which native scrollIntoView would do to ancestor scrollers).
  */
-function scrollWithinContainer(container: HTMLElement, el: HTMLElement, smooth: boolean): void {
+function scrollWithinContainer(container: HTMLElement, el: HTMLElement): void {
     const containerRect = container.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
     const top = elRect.top - containerRect.top + container.scrollTop - (container.clientHeight - elRect.height) / 2;
     const left = elRect.left - containerRect.left + container.scrollLeft - (container.clientWidth - elRect.width) / 2;
-    container.scrollTo({ top, left, behavior: smooth ? "smooth" : "auto" });
+    container.scrollTo({ top, left, behavior: "auto" });
 }
 
 /** Scrolls the top of `el` to the top of `container` (with a little padding). */
@@ -116,11 +107,14 @@ export function DocumentViewer({
     renderTextLayer,
     scrollMode,
     currentPage,
+    pageNavigationToken,
     onNumPages,
     onVisiblePageChange
 }: DocumentViewerProps): ReactElement {
     const [numPages, setNumPages] = useState(0);
     const containerRef = useRef<HTMLDivElement>(null);
+    const currentPageRef = useRef(currentPage);
+    currentPageRef.current = currentPage;
     const [pageWidth, setPageWidth] = useState<number | undefined>(undefined);
     // Bumped whenever a page finishes rendering its canvas. The focus effect
     // depends on it so a scroll requested before the target's page was laid out
@@ -139,21 +133,15 @@ export function DocumentViewer({
     // it for the current document geometry; later pages must not change it or
     // hundreds of placeholders would resize at once beneath the viewport.
     const estimateRef = useRef<number | undefined>(undefined);
-    // The page our own scroll-to effect last applied. Lets us distinguish a
-    // scroll we caused from a page change the observer reported, avoiding a loop.
-    const appliedPageRef = useRef<number | undefined>(undefined);
+    const visiblePageRef = useRef<number | undefined>(undefined);
     // The last navigation token we successfully focused. Lets the focus effect
     // fire once per navigation and ignore incidental currentPage changes (e.g.
     // the user working the page switcher), so it doesn't drag the view back to
     // the stale focus box. See the focus effect below.
     const focusedTokenRef = useRef<number | undefined>(undefined);
-    // Page we are currently "settling" toward after a jump: undefined when idle.
-    // While set, the observer stops reporting the visible page / touching
-    // appliedPageRef so it can't fight the settle, and the currentPage effect
-    // re-pins to this page on every render until the layout stops moving.
-    const settleTargetRef = useRef<number | undefined>(undefined);
-    // Idle timer that ends a settle once page renders stop arriving.
-    const settleTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    // Explicit page jump awaiting its target canvas. Observer page reports never
+    // create this state, so scrolling cannot feed back into navigation.
+    const pendingPageJumpRef = useRef<number | undefined>(undefined);
     // True while the user is actively dragging the scrollbar / wheel-scrolling.
     // While true we defer mounting page canvases so fast drags stay smooth.
     const isScrollingRef = useRef(false);
@@ -230,12 +218,8 @@ export function DocumentViewer({
                         }
                     }
                 });
-                // While settling toward a jump target, don't report the visible
-                // page or touch appliedPageRef — otherwise the transient pages we
-                // pass would overwrite the counter and fight the settle. The
-                // window still updates below so the target actually mounts.
-                if (best > 0 && best !== appliedPageRef.current && settleTargetRef.current === undefined) {
-                    appliedPageRef.current = best;
+                if (best > 0 && best !== visiblePageRef.current && pendingPageJumpRef.current === undefined) {
+                    visiblePageRef.current = best;
                     onVisiblePageChange?.(best);
                 }
                 if (maxVisible >= minVisible) {
@@ -257,68 +241,29 @@ export function DocumentViewer({
         return () => observer.disconnect();
     }, [scrollMode, numPages, onVisiblePageChange]);
 
-    // Continuous mode: when the parent moves currentPage (page controls, prev/next
-    // or a navigation), jump to that page. The jump is always INSTANT, never
-    // smooth: a smooth animation would travel through — and therefore mount and
-    // render a canvas for — every intervening page, which is slow, and because
-    // those real heights replace the placeholder estimates mid-flight the target
-    // drifts and lands on the wrong page. After the instant jump the target's
-    // neighbours mount and nudge its position slightly, so we "settle": re-pin to
-    // the target on every page render (renderTick) until the layout stops moving
-    // (SETTLE_IDLE_MS with no further renders). While settling the observer stops
-    // reporting the visible page, so the counter keeps the requested value.
+    // Only explicit page-control commands enter this effect. Observer updates to
+    // currentPage deliberately do not change pageNavigationToken.
     useEffect(() => {
         if (scrollMode !== "continuous" || numPages === 0) {
             return;
         }
-        const settling = settleTargetRef.current !== undefined;
-        // Not settling and the page already matches what we applied: either an
-        // observer echo or an incidental render — nothing to do.
-        if (!settling && currentPage === appliedPageRef.current) {
-            return;
-        }
         const container = containerRef.current;
-        // A fresh navigation arrived (possibly mid-settle) whenever currentPage no
-        // longer matches the page we last applied; otherwise keep pinning the
-        // current settle target through successive renders.
-        const target = currentPage !== appliedPageRef.current ? currentPage : settleTargetRef.current ?? currentPage;
+        const target = Math.min(Math.max(currentPageRef.current, 1), numPages);
         const pageEl = container?.querySelector<HTMLElement>(`[data-page-number="${target}"]`);
         if (!container || !pageEl) {
             return;
         }
-
-        appliedPageRef.current = target;
-        settleTargetRef.current = target;
-
-        const containerRect = container.getBoundingClientRect();
-        const elRect = pageEl.getBoundingClientRect();
-        const desiredTop = elRect.top - containerRect.top + container.scrollTop - 8;
-
-        // A jump must mount its target immediately, so cancel any in-flight scroll
-        // debounce left over from a recent drag before scrolling.
+        pendingPageJumpRef.current = target;
         isScrollingRef.current = false;
+        pendingWinRef.current = undefined;
         if (scrollIdleTimerRef.current) {
             clearTimeout(scrollIdleTimerRef.current);
             scrollIdleTimerRef.current = undefined;
         }
+        setWin({ start: Math.max(1, target - OVERSCAN), end: Math.min(numPages, target + OVERSCAN) });
         programmaticScrollRef.current = true;
-        container.scrollTo({ top: desiredTop, behavior: "auto" });
-
-        // Before the target renders, retain the settle lock long enough for its
-        // observer window and canvas to load. Once it has real geometry, renders
-        // keep pushing out the short idle timer until nearby layout is stable.
-        if (settleTimerRef.current) {
-            clearTimeout(settleTimerRef.current);
-        }
-        settleTimerRef.current = setTimeout(() => {
-            settleTargetRef.current = undefined;
-            settleTimerRef.current = undefined;
-            // A re-pin that was a no-op fires no scroll event, so the flag could be
-            // left set; clear it now that the settle is done so the next genuine
-            // user drag is debounced immediately.
-            programmaticScrollRef.current = false;
-        }, pageHeightsRef.current.has(target) ? SETTLE_IDLE_MS : SETTLE_LOAD_TIMEOUT_MS);
-    }, [currentPage, scrollMode, numPages, renderTick]);
+        scrollPageToTop(container, pageEl, false);
+    }, [pageNavigationToken, scrollMode, numPages]);
 
     // Continuous mode: debounce page mounting while the user is actively scrolling.
     // Rendering a pdf.js canvas for every page dragged past makes fast scrollbar
@@ -334,13 +279,9 @@ export function DocumentViewer({
         if (!container) {
             return;
         }
-        const cancelSettle = (): void => {
-            settleTargetRef.current = undefined;
+        const cancelPendingJump = (): void => {
+            pendingPageJumpRef.current = undefined;
             programmaticScrollRef.current = false;
-            if (settleTimerRef.current) {
-                clearTimeout(settleTimerRef.current);
-                settleTimerRef.current = undefined;
-            }
         };
         const onScroll = (): void => {
             if (programmaticScrollRef.current) {
@@ -361,14 +302,14 @@ export function DocumentViewer({
                 }
             }, SCROLL_IDLE_MS);
         };
-        container.addEventListener("wheel", cancelSettle, { passive: true });
-        container.addEventListener("touchstart", cancelSettle, { passive: true });
-        container.addEventListener("pointerdown", cancelSettle, { passive: true });
+        container.addEventListener("wheel", cancelPendingJump, { passive: true });
+        container.addEventListener("touchstart", cancelPendingJump, { passive: true });
+        container.addEventListener("pointerdown", cancelPendingJump, { passive: true });
         container.addEventListener("scroll", onScroll, { passive: true });
         return () => {
-            container.removeEventListener("wheel", cancelSettle);
-            container.removeEventListener("touchstart", cancelSettle);
-            container.removeEventListener("pointerdown", cancelSettle);
+            container.removeEventListener("wheel", cancelPendingJump);
+            container.removeEventListener("touchstart", cancelPendingJump);
+            container.removeEventListener("pointerdown", cancelPendingJump);
             container.removeEventListener("scroll", onScroll);
             if (scrollIdleTimerRef.current) {
                 clearTimeout(scrollIdleTimerRef.current);
@@ -376,17 +317,6 @@ export function DocumentViewer({
             }
         };
     }, [scrollMode, numPages]);
-
-    // Clear the settle timer on unmount (the scroll-idle timer is cleared by the
-    // effect above's own cleanup).
-    useEffect(
-        () => () => {
-            if (settleTimerRef.current) {
-                clearTimeout(settleTimerRef.current);
-            }
-        },
-        []
-    );
 
     // Scroll the focus target into the centre of the viewer and focus it. Runs on
     // token change so re-navigating to the same box works too, and on currentPage
@@ -441,10 +371,8 @@ export function DocumentViewer({
         // their estimated height as placeholders, pages above the target don't grow
         // as we scroll, so a single centred scroll lands correctly — no multi-pass
         // settle gate needed (unlike the old render-everything approach).
-        const smooth = !prefersReducedMotion();
-        scrollWithinContainer(container, target, smooth);
-        // Focus after the scroll is under way; preventScroll so focus doesn't
-        // fight the smooth scroll we just started.
+        scrollWithinContainer(container, target);
+        // preventScroll keeps focus from applying a second browser-managed jump.
         target.focus({ preventScroll: true });
         // This navigation is satisfied; ignore further incidental currentPage changes.
         focusedTokenRef.current = focusToken;
@@ -456,25 +384,39 @@ export function DocumentViewer({
             estimateRef.current = undefined;
             setWin({ start: 1, end: Math.min(INITIAL_WINDOW_END, loadedPages) });
             setNumPages(loadedPages);
-            appliedPageRef.current = undefined;
+            visiblePageRef.current = undefined;
+            pendingPageJumpRef.current = undefined;
             onNumPages?.(loadedPages);
             onLoaded?.();
         },
         [onLoaded, onNumPages]
     );
 
-    const handlePageRenderSuccess = useCallback((pageNumber: number) => {
-        // Measure the rendered page so out-of-window placeholders can reserve the
-        // right height. The wrapper is fit-content around the canvas, so its
-        // offsetHeight is the true page height at the current scale/rotation.
-        const pageEl = containerRef.current?.querySelector<HTMLElement>(`[data-page-number="${pageNumber}"]`);
-        const measured = pageEl?.offsetHeight;
-        if (measured && measured > 0) {
-            pageHeightsRef.current.set(pageNumber, measured);
-            estimateRef.current ??= measured;
-        }
-        setRenderTick(t => t + 1);
-    }, []);
+    const handlePageRenderSuccess = useCallback(
+        (pageNumber: number) => {
+            // Measure the rendered page so out-of-window placeholders can reserve the
+            // right height. The wrapper is fit-content around the canvas, so its
+            // offsetHeight is the true page height at the current scale/rotation.
+            const pageEl = containerRef.current?.querySelector<HTMLElement>(`[data-page-number="${pageNumber}"]`);
+            const measured = pageEl?.offsetHeight;
+            if (measured && measured > 0) {
+                pageHeightsRef.current.set(pageNumber, measured);
+                estimateRef.current ??= measured;
+            }
+            if (pendingPageJumpRef.current === pageNumber) {
+                const container = containerRef.current;
+                if (container && pageEl) {
+                    programmaticScrollRef.current = true;
+                    scrollPageToTop(container, pageEl, false);
+                }
+                pendingPageJumpRef.current = undefined;
+                visiblePageRef.current = pageNumber;
+                onVisiblePageChange?.(pageNumber);
+            }
+            setRenderTick(t => t + 1);
+        },
+        [onVisiblePageChange]
+    );
 
     const handleLoadError = useCallback(
         (error: Error) => {
@@ -502,12 +444,13 @@ export function DocumentViewer({
     const renderPage = (pageNumber: number): ReactElement => {
         const mounted = scrollMode === "paged" || (pageNumber >= win.start && pageNumber <= win.end);
         const placeholderStyle: CSSProperties = { height: estimatePageHeight(pageNumber), width: colWidth };
+        const loadingStyle: CSSProperties = { minHeight: estimatePageHeight(pageNumber), width: colWidth };
         return (
             <div
                 className="pdfviewer-page"
                 data-page-number={pageNumber}
                 key={`page_${pageNumber}`}
-                style={mounted ? undefined : placeholderStyle}
+                style={pageHeightsRef.current.has(pageNumber) ? undefined : mounted ? loadingStyle : placeholderStyle}
             >
                 {mounted && (
                     <Page
